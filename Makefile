@@ -13,7 +13,7 @@
         infra-up infra-down infra-logs infra-ps \
         install install-ui install-api install-engine \
         build build-ui build-api \
-        test test-api test-engine \
+        test test-api test-ui test-engine test-worker \
         lint lint-ui lint-api lint-engine \
         migrate db-seed db-studio \
         submodule-update submodule-status \
@@ -158,19 +158,35 @@ build-api: ## Build NestJS for production
 	cd $(API_DIR) && npm run build
 
 # ── Test ───────────────────────────────────────────────────────────────────────
-test: ## Run all tests in parallel (Jest × 2 + pytest)
+# Worker tests live under tests/worker/ (when present) and ingest integration.
+WORKER_TEST_PATHS := tests/integration/test_ingest_endpoint.py
+ifneq ($(wildcard $(ENGINE_DIR)/tests/worker),)
+WORKER_TEST_PATHS += tests/worker/
+endif
+
+test: ## Run all tests in parallel (Vitest + Jest + pytest × 2)
 	@echo "$(CYAN)Running all tests...$(RESET)"
 	@$(MAKE) test-api    & \
+	 $(MAKE) test-ui     & \
 	 $(MAKE) test-engine & \
+	 $(MAKE) test-worker & \
 	 wait
 
 test-api: ## Run NestJS Jest tests
 	@echo "$(CYAN)Testing audit-assistant-api...$(RESET)"
 	cd $(API_DIR) && npm run test
 
-test-engine: ## Run FastAPI pytest suite
+test-ui: ## Run Next.js Vitest suite
+	@echo "$(CYAN)Testing audit-assistant-ui...$(RESET)"
+	cd $(UI_DIR) && npm run test
+
+test-engine: ## Run FastAPI pytest suite (API, retrieval, generation; excludes worker)
 	@echo "$(CYAN)Testing audit-rag-engine...$(RESET)"
-	cd $(ENGINE_DIR) && .venv/bin/pytest tests/ -v
+	cd $(ENGINE_DIR) && .venv/bin/pytest tests/unit/ tests/integration/test_retrieve_endpoint.py -v
+
+test-worker: ## Run ingestion worker pytest suite
+	@echo "$(CYAN)Testing ingestion worker (audit-rag-engine)...$(RESET)"
+	cd $(ENGINE_DIR) && .venv/bin/pytest $(WORKER_TEST_PATHS) -v
 
 # ── Lint ───────────────────────────────────────────────────────────────────────
 lint: lint-ui lint-api lint-engine ## Lint all apps (ESLint × 2 + Ruff)

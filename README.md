@@ -6,13 +6,8 @@ Shared infrastructure, observability, deployment configurations, and developer t
 
 ```
 ├── Makefile                        # Root orchestration — dev, build, test, lint, infra
-├── docker-compose.yml              # Local infrastructure (all databases + message broker + observability)
+├── docker-compose.yml              # Local infrastructure (all databases + message broker)
 ├── docker-compose.prod.yml         # Production overlay (resource limits, replicas)
-├── prometheus/
-│   └── prometheus.yml              # Scrape configs for API + RAG Engine metrics
-├── grafana/
-│   ├── provisioning/               # Auto-provisioned datasources + dashboard config
-│   └── dashboards/                 # Pre-built Grafana dashboards
 ├── nginx/
 │   └── nginx.conf                  # Reverse proxy / load balancer config
 ├── scripts/                        # Backup scripts (postgres, mongodb, neo4j) + data retention
@@ -74,8 +69,8 @@ This starts:
 - **Neo4j** (port 7474/7687) — unified vector + graph + fulltext search
 - **MinIO** (port 9000/9001) — S3-compatible object storage
 - **RabbitMQ** (port 5672/15672) — async ingestion message broker
-- **Prometheus** (port 9090) — metrics collection
-- **Grafana** (port 3001) — dashboards & visualization
+
+Prometheus and Grafana are not started by this `docker-compose.yml`. The API and RAG engine expose Prometheus-format metrics on their own HTTP routes (see each service’s docs); add a metrics stack separately if you need centralized scraping and dashboards.
 
 ### 4. Run database migrations
 
@@ -101,8 +96,6 @@ Starts all four processes in parallel: UI (3000), API (8000), RAG engine (8001),
 | **Neo4j Browser** | http://localhost:7474 |
 | **MinIO Console** | http://localhost:9001 |
 | **RabbitMQ Management** | http://localhost:15672 |
-| **Prometheus** | http://localhost:9090 |
-| **Grafana** | http://localhost:3001 |
 
 To stop all dev processes:
 
@@ -207,7 +200,6 @@ See [`deploy/DEPLOYMENT_GUIDE.md`](deploy/DEPLOYMENT_GUIDE.md) for full instruct
 | Neo4j | neo4j | audit_pass |
 | MinIO | audit_minio | audit_minio_pass |
 | RabbitMQ | audit_user | audit_pass |
-| Grafana | admin | audit_grafana |
 
 ## License
 
