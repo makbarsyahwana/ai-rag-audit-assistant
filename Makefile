@@ -9,7 +9,7 @@
 # Prerequisites: node/npm, python 3.11+, docker
 
 .PHONY: help \
-        dev dev-ui dev-api dev-engine dev-worker stop \
+        dev dev-ui dev-api dev-engine dev-worker dev-sourcing stop \
         infra-up infra-down infra-logs infra-ps \
         install install-ui install-api install-engine \
         build build-ui build-api \
@@ -49,6 +49,8 @@ help: ## Show this help message
 	@echo "    make dev-api        NestJS            → http://localhost:8000"
 	@echo "    make dev-engine     FastAPI           → http://localhost:8001"
 	@echo "    make dev-worker     Ingestion worker  (RabbitMQ consumer)"
+	@echo "    make dev-sourcing   Legal-corpus scheduler → http://localhost:8002/health"
+	@echo "                        (not part of 'make dev': it contacts government portals)"
 	@echo ""
 	@echo "  $(CYAN)Setup$(RESET)"
 	@echo "    make install        Install all dependencies"
@@ -119,6 +121,13 @@ dev-engine: ## Start FastAPI dev server with reload (localhost:8001)
 dev-worker: ## Start ingestion worker (RabbitMQ consumer, requires infra-up)
 	@echo "$(CYAN)Starting ingestion worker...$(RESET)"
 	cd $(ENGINE_DIR) && .venv/bin/python -m src.worker
+
+# Deliberately not part of `make dev`: the scheduler contacts public government
+# portals on its cron schedule. Trigger a one-off run instead with
+# POST http://localhost:8001/sourcing/run/peraturan_go_id?max_documents=10
+dev-sourcing: ## Start legal-corpus sourcing scheduler (:8002, requires infra-up)
+	@echo "$(CYAN)Starting sourcing scheduler...$(RESET)"
+	cd $(ENGINE_DIR) && .venv/bin/python -m src.sourcing
 
 stop: ## Kill all dev processes (UI, API, RAG engine, worker)
 	@echo "$(YELLOW)Stopping all dev processes...$(RESET)"
