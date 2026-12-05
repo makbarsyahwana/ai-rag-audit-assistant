@@ -13,10 +13,10 @@ Shared infrastructure, observability, deployment configurations, and developer t
 ├── scripts/                        # Backup scripts (postgres, mongodb, neo4j) + data retention
 ├── deploy/
 │   ├── DEPLOYMENT_GUIDE.md         # Full deployment reference (local → staging → production)
-│   ├── dockerfiles/                # Production Dockerfiles (api, rag-engine, ui, worker)
-│   ├── helm/                       # Helm charts (api, rag-engine, ui, ingestion-worker, overrides)
+│   ├── dockerfiles/                # Production Dockerfiles (api, rag-engine, ui, worker, sourcing)
+│   ├── helm/                       # Helm charts (api, rag-engine, ui, ingestion-worker, sourcing, overrides)
 │   ├── aws/
-│   │   ├── ecs/                    # ECS task definitions (api, rag-engine, ui, worker)
+│   │   ├── ecs/                    # ECS task definitions (api, rag-engine, ui, worker, sourcing)
 │   │   └── concourse/              # AWS Concourse CI/CD pipeline
 │   └── gcp/
 │       ├── cloudrun/               # GCP Cloud Run service manifests
@@ -49,7 +49,7 @@ make install
 
 This runs `npm ci` for the API and UI, and creates a Python venv + installs deps for the RAG engine.
 
-> For the RAG engine only, copy `.env.example` to `.env` first and configure your API keys:
+> Copy each service's `.env.example` to `.env` first and configure your API keys:
 > ```bash
 > cp audit-rag-engine/.env.example audit-rag-engine/.env
 > cp audit-assistant-api/.env.example audit-assistant-api/.env
@@ -76,6 +76,8 @@ Prometheus and Grafana are not started by this `docker-compose.yml`. The API and
 
 ```bash
 make migrate
+make db-seed
+cd audit-rag-engine && .venv/bin/python scripts/init_indexes.py
 ```
 
 ### 5. Start all services
@@ -105,42 +107,33 @@ make stop
 
 ## Makefile Reference
 
-```
-make help               Show all available targets
+Run `make help` to see all targets. Summary:
 
-# Dev
-make dev                Start all 4 services in parallel
-make dev-ui             Next.js only             → localhost:3000
-make dev-api            NestJS only              → localhost:8000
-make dev-engine         FastAPI only             → localhost:8001
-make dev-worker         Ingestion worker only    (RabbitMQ consumer)
-make stop               Kill all dev processes
-
-# Infrastructure
-make infra-up           docker compose up -d
-make infra-down         docker compose down
-make infra-logs         Follow all container logs
-make infra-ps           Show running containers
-
-# Code quality
-make build              Build UI + API
-make test               Run all tests (Jest + pytest) in parallel
-make lint               Lint all apps (ESLint + Ruff)
-
-# Database
-make migrate            Prisma migrate dev
-make db-seed            Prisma seed
-make db-studio          Open Prisma Studio
-
-# Submodules
-make submodule-update   Pull latest from all submodule remotes
-make submodule-status   Show submodule commit status
-
-# Backups
-make backup-postgres
-make backup-mongodb
-make backup-neo4j
-```
+| Target | Description |
+|--------|-------------|
+| `make dev` | Start UI + API + RAG engine + ingestion worker in parallel |
+| `make dev-ui` | Next.js only → localhost:3000 |
+| `make dev-api` | NestJS only → localhost:8000 |
+| `make dev-engine` | FastAPI only → localhost:8001 |
+| `make dev-worker` | Ingestion worker (RabbitMQ consumer) |
+| `make dev-sourcing` | Legal-corpus sourcing scheduler → localhost:8002 (not part of `make dev`) |
+| `make stop` | Kill all dev processes |
+| `make infra-up` | `docker compose up -d` (all databases + broker) |
+| `make infra-down` | `docker compose down` |
+| `make infra-logs` | Follow all infrastructure container logs |
+| `make infra-ps` | Show running containers |
+| `make install` | Install all dependencies (npm ci × 2 + pip install) |
+| `make build` | Build UI + API for production |
+| `make test` | Run all tests (Jest + pytest) in parallel |
+| `make lint` | Lint all apps (ESLint + Ruff) |
+| `make migrate` | Prisma migrate dev |
+| `make db-seed` | Prisma seed |
+| `make db-studio` | Open Prisma Studio in browser |
+| `make submodule-update` | Pull latest from all submodule remotes |
+| `make submodule-status` | Show submodule commit status |
+| `make backup-postgres` | Run PostgreSQL backup script |
+| `make backup-mongodb` | Run MongoDB backup script |
+| `make backup-neo4j` | Run Neo4j backup script |
 
 ## Submodule Workflows
 
